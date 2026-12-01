@@ -95,6 +95,7 @@ function step(){
    if(!e.buried&&p.y>G-p.r){p.y=G-p.r;p.ox=p.x-(p.x-p.ox)*.8}
    if(p.y>H-p.r)p.y=H-p.r;if(p.x<p.r)p.x=p.r;if(p.x>W-p.r)p.x=W-p.r}
   for(let i=0;i<3;i++)for(const[a,b,l]of e.st){const A=e.pts[a],B=e.pts[b],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1,f=(d-l)/d/2;A.x+=dx*f;A.y+=dy*f;B.x-=dx*f;B.y-=dy*f}
+  if(e.k=='nino'&&drag?.e!=e){const fy=Math.max(e.pts[5].y,e.pts[6].y),onG=e.buried||fy>=G-8,hx=e.pts[2].x,k=onG?.25:.04,O=[[0,-64],[0,-44],[0,-24],[-14,-42],[14,-42],[-7,0],[7,0]];if(onG||e.t>0)O.forEach(([dx,dy],i)=>{const p=e.pts[i];p.x+=(hx+dx-p.x)*k;p.y+=(fy-6+dy-p.y)*k})}
   const c=cen(e);
   // zonas sin plástico
   if(isPl(e))for(const z of zonas)if(c.x>z.x&&c.x<z.x+z.w&&c.y>z.y-5&&c.y<z.y+z.h){e.buried=false;for(const p of e.pts){p.oy=p.y+9;p.ox=p.x}}
