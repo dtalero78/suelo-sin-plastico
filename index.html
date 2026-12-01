@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suelo Sin Plástico</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+html,body{height:100%;margin:0;background:#1d1a2b;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;color-scheme:dark}
+#ui{position:fixed;left:env(safe-area-inset-left,0px);top:env(safe-area-inset-top,0px);bottom:0;width:150px;background:#2a2540;overflow-y:auto;padding:6px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;z-index:2}
+#ui h3{margin:6px 0 2px;font-size:11px;letter-spacing:.08em;color:#b9a8ff;text-transform:uppercase}
+#ui button{background:#3b3458;border:2px solid #574d80;color:#fff;border-radius:6px;padding:6px;font-size:13px;text-align:left;cursor:pointer}
+#ui button.on{background:#6a5acd;border-color:#fff}
+#ui button:focus-visible{outline:2px solid #ffd54a}
+canvas{position:fixed;left:150px;top:0;touch-action:none}
+#msg{position:fixed;left:160px;right:10px;top:10px;font-size:15px;background:#000a;padding:8px 12px;border-radius:8px;pointer-events:none;z-index:3}
+#hud{position:fixed;right:10px;bottom:10px;background:#000a;padding:8px 12px;border-radius:8px;font-size:13px;line-height:1.5;pointer-events:none;font-variant-numeric:tabular-nums;z-index:3}
+@media (max-width:600px){#ui{width:110px}#ui button{font-size:11px;padding:4px}canvas{left:110px}#msg{left:118px;font-size:12px}}
+</style>
+</head><body>
+<div id="ui">
+<h3>Herramientas</h3>
+<button data-t="mano" class="on">✋ Mano</button>
+<button data-t="martillo">🔨 Martillo</button>
+<button data-t="borrar">🧽 Borrar</button>
+<button data-t="zona">🚧 Zona sin plástico</button>
+<h3>Plástico</h3>
+<button data-s="bolsa">🛍️ Bolsa</button>
+<button data-s="botella">🧴 Botella</button>
+<button data-s="pitillo">🥤 Pitillo</button>
+<button data-s="micro">✨ Microplásticos</button>
+<h3>Naturaleza</h3>
+<button data-s="hoja">🍂 Hoja</button>
+<button data-s="manzana">🍎 Cáscara</button>
+<button data-s="lombriz">🪱 Lombriz</button>
+<button data-s="bichito">🦠 Microbio</button>
+<button data-s="semilla">🌱 Semilla</button>
+<h3>Gente</h3>
+<button data-s="nino">🧒 Estudiante</button>
+<button data-s="caneca">♻️ Caneca</button>
+<h3>Acciones</h3>
+<button id="lluvia">🌧️ Lluvia</button>
+<button id="campana">📣 Campaña escolar</button>
+<button id="limpiar">🗑️ Vaciar todo</button>
+</div>
+<canvas id="c"></canvas>
+<div id="msg">Arrastra cosas al suelo café. ¡Mira qué le pasa a la tierra!</div>
+<div id="hud"></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');let W,H,G;
+function rs(){const l=cv.getBoundingClientRect().left;W=cv.width=innerWidth-l;H=cv.height=innerHeight;G=H*0.42}addEventListener('resize',rs);rs();
+const PL=['bolsa','botella','pitillo','micro'],ORG=['hoja','manzana'];
+let ents=[],drops=[],fx=[],zonas=[],tool='mano',C=0,N=0,recic=0,lluvia=0,infil=0,bloq=0,msgT=0;
+function say(t){document.getElementById('msg').textContent=t;msgT=360}
+// ---- Audio
+let ac;function snd(f,d=.1,ty='square',v=.05){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(1e-4,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+// ---- Entities: points (verlet) + sticks
+function P(x,y,r){return{x,y,ox:x,oy:y,r}}
+function mk(k,X,Y){const e={k,pts:[],st:[],life:1,mood:1,t:Math.random()*99,dir:Math.random()<.5?-1:1};
+ const add=(dx,dy,r)=>{e.pts.push(P(X+dx,Y+dy,r));return e.pts.length-1},lk=(a,b)=>{const A=e.pts[a],B=e.pts[b];e.st.push([a,b,Math.hypot(A.x-B.x,A.y-B.y)])};
+ if(k=='botella'){add(0,-18,9);add(0,0,10);add(0,18,10);lk(0,1);lk(1,2);lk(0,2)}
+ else if(k=='pitillo'){add(-20,0,3);add(0,0,3);add(20,0,3);lk(0,1);lk(1,2);lk(0,2)}
+ else if(k=='bolsa'){add(-12,-10,7);add(12,-10,7);add(-12,10,8);add(12,10,8);lk(0,1);lk(2,3);lk(0,2);lk(1,3);lk(0,3);lk(1,2)}
+ else if(k=='lombriz'){for(let i=0;i<6;i++){add(i*9-22,0,5);if(i)lk(i-1,i)}}
+ else if(k=='nino'){add(0,-34,13);add(0,-14,8);add(0,6,9);add(-14,-12,5);add(14,-12,5);add(-7,30,6);add(7,30,6);lk(0,1);lk(1,2);lk(1,3);lk(1,4);lk(2,5);lk(2,6);lk(5,6);lk(0,2)}
+ else if(k=='caneca'){add(0,0,24);e.fixed=1}
+ else add(0,0,{micro:3,hoja:9,manzana:9,bichito:8,semilla:5}[k]||8);
+ if(k=='micro'){e.col=['#ff5fa2','#4fd2ff','#ffe24f','#8cff6a'][Math.random()*4|0]}
+ e.buried=Y>G;ents.push(e);return e}
+const isPl=e=>PL.includes(e.k),cen=e=>{let a=0,b=0;for(const p of e.pts){a+=p.x;b+=p.y}return{x:a/e.pts.length,y:b/e.pts.length}};
+// ---- Input
+let drag=null,zStart=null,mx=0,my=0;
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;document.querySelectorAll('[data-t]').forEach(o=>o.classList.toggle('on',o==b));if(tool=='zona')say('Dibuja un rectángulo en la tierra: una ZONA SIN PLÁSTICO. El plástico sale volando de ahí.');if(tool=='martillo')say('Golpea plástico... ¿desaparece? ¡No! Se vuelve pedacitos = MICROPLÁSTICOS.')});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const e=mk(b.dataset.s,W/2+(Math.random()-.5)*W*.5,40);snd(500,.08);tips(e.k)});
+document.getElementById('lluvia').onclick=()=>{lluvia=400;say('¡Llueve! La tierra se toma el agua como una esponja. Esto se llama INFILTRACIÓN.')};
+document.getElementById('limpiar').onclick=()=>{ents=[];drops=[];zonas=[];C=N=recic=infil=bloq=0;seed()};
+document.getElementById('campana').onclick=()=>{for(let i=0;i<3;i++){const e=mk('nino',40+i*60,G-50);e.helper=1}if(!ents.some(e=>e.k=='caneca'))mk('caneca',W-60,G-26);say('📣 ¡Campaña escolar! Los estudiantes recogen el plástico y lo llevan a la caneca. ♻️')};
+function tips(k){say({bolsa:'Bolsa: si la entierras, el agua no pasa. Es como poner un plato boca abajo en la tierra.',botella:'Botella: dura unos 450 años. ¡Más que tus tatarabuelos juntos!',pitillo:'Pitillo: chiquito pero los bichitos no se lo pueden comer.',micro:'MICROPLÁSTICOS: pedacitos tan chiquitos que se esconden en la tierra.',hoja:'Hoja: los microbios se la comen y la vuelven comida para plantas (CICLO DEL CARBONO y NITRÓGENO).',manzana:'Cáscara: comida para lombrices y microbios. ¡Se vuelve abono!',lombriz:'Lombriz: hace túneles para que la tierra respire.',bichito:'Microbio: chiquitico, se come las hojas muertas. Necesita aire.',semilla:'Semilla: entiérrala y dale agua. ¡Crece si la tierra está sana!',nino:'Estudiante: arrástralo y tíralo. (Nadie se lastima 😊)',caneca:'Caneca de reciclaje: tira el plástico aquí.'}[k]||'')}
+cv.addEventListener('pointerdown',ev=>{mx=ev.offsetX;my=ev.offsetY;cv.setPointerCapture(ev.pointerId);
+ if(tool=='zona'){zStart={x:mx,y:my};return}
+ let best=null,bd=40;for(const e of ents)for(const p of e.pts){const d=Math.hypot(p.x-mx,p.y-my);if(d<bd){bd=d;best={e,p}}}
+ if(!best)return;const e=best.e;
+ if(tool=='borrar'){ents.splice(ents.indexOf(e),1);snd(200,.1);return}
+ if(tool=='martillo'){snd(120,.15,'sawtooth',.08);if(isPl(e)&&e.k!='micro'){const c=cen(e);ents.splice(ents.indexOf(e),1);for(let i=0;i<8;i++){const m=mk('micro',c.x+(Math.random()-.5)*20,c.y-5);m.pts[0].ox=m.pts[0].x-(Math.random()-.5)*6;m.pts[0].oy=m.pts[0].y+3}say('¡Pum! El plástico no desapareció: ahora son 8 MICROPLÁSTICOS. Es peor: más difíciles de sacar.')}else if(e.k=='nino'||e.k=='lombriz'||e.k=='bichito'){e.boing=30;say('¡Boing! 😄 (sin lastimar a nadie)')}return}
+ drag=best;e.buried=false});
+cv.addEventListener('pointermove',ev=>{mx=ev.offsetX;my=ev.offsetY});
+cv.addEventListener('pointerup',()=>{if(zStart){const z={x:Math.min(zStart.x,mx),y:Math.max(G,Math.min(zStart.y,my)),w:Math.abs(mx-zStart.x)};z.h=Math.max(my,zStart.y)-z.y;if(z.w>20&&z.h>15){zonas.push(z);snd(700,.2,'triangle');say('🚧 ¡ZONA SIN PLÁSTICO lista! El plástico que caiga ahí sale empujado.')}zStart=null}
+ if(drag){const e=drag.e;if(cen(e).y>G+8){e.buried=true;if(isPl(e))say('Enterraste plástico... mira: el agua y los bichitos ya no pueden pasar.')}drag=null}});
+// ---- World
+function seed(){mk('lombriz',W*.3,G+70).buried=true;mk('bichito',W*.55,G+110).buried=true;mk('bichito',W*.7,G+60).buried=true;mk('semilla',W*.45,G+20).buried=true;mk('caneca',W-60,G-26);mk('bolsa',W*.4,G-60)}
+seed();
+function nearPl(x0,y0,r){return ents.some(e=>isPl(e)&&e.pts.some(p=>Math.hypot(p.x-x0,p.y-y0)<r+p.r))}
+function step(){
+ const bin=ents.find(e=>e.k=='caneca');
+ for(const e of ents){e.t++;if(e.boing)e.boing--;
+  for(const p of e.pts){if(e.fixed){p.ox=p.x;p.oy=p.y;continue}
+   const damp=e.buried?.6:.99,vx=(p.x-p.ox)*damp,vy=(p.y-p.oy)*damp;p.ox=p.x;p.oy=p.y;p.x+=vx;p.y+=vy+(e.buried?0:.35);
+   if(!e.buried&&p.y>G-p.r){p.y=G-p.r;p.ox=p.x-(p.x-p.ox)*.8}
+   if(p.y>H-p.r)p.y=H-p.r;if(p.x<p.r)p.x=p.r;if(p.x>W-p.r)p.x=W-p.r}
+  for(let i=0;i<3;i++)for(const[a,b,l]of e.st){const A=e.pts[a],B=e.pts[b],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1,f=(d-l)/d/2;A.x+=dx*f;A.y+=dy*f;B.x-=dx*f;B.y-=dy*f}
+  const c=cen(e);
+  // zonas sin plástico
+  if(isPl(e))for(const z of zonas)if(c.x>z.x&&c.x<z.x+z.w&&c.y>z.y-5&&c.y<z.y+z.h){e.buried=false;for(const p of e.pts){p.oy=p.y+9;p.ox=p.x}}
+  // reciclaje
+  if(isPl(e)&&bin&&Math.hypot(c.x-bin.pts[0].x,c.y-bin.pts[0].y)<30&&drag?.e!=e){e.dead=1;recic++;snd(880,.1,'triangle');snd(1320,.15,'triangle');fx.push({x:c.x,y:c.y-20,t:'♻️ +1',l:60});if(recic%3==1)say('♻️ ¡Bien! Menos plástico = tierra feliz. ¡Reducir es aún mejor que reciclar!')}
+  // seres vivos
+  if(e.k=='lombriz'||e.k=='bichito'){const sick=e.buried&&nearPl(c.x,c.y,55);e.mood+=((sick?0:1)-e.mood)*.03;
+   if(e.buried&&!drag?.e==e||e.buried&&drag?.e!=e){const sp=.5*e.mood;if(Math.random()<.01)e.dir*=-1;const h=e.pts[0];h.x+=e.dir*sp;h.y+=Math.sin(e.t*.05)*.3*e.mood;if(h.y<G+12)h.y=G+12;if(h.x<10||h.x>W-10)e.dir*=-1}
+   if(sick&&Math.random()<.004)say('😢 El microbio/lombriz no puede respirar: el plástico tapa el aire. ¡Sácalo!');
+   if(e.mood>.6)for(const o of ents)if(ORG.includes(o.k)&&o.buried&&Math.hypot(cen(o).x-c.x,cen(o).y-c.y)<60){o.life-=.004;if(Math.random()<.05){const isC=Math.random()<.6;fx.push({x:c.x,y:c.y,t:isC?'C':'N',col:isC?'#9ad':'#7f7',l:70,vy:-.6});isC?C++:N++}if(o.life<=0){o.dead=1;say('🍂➡️🌱 ¡La hoja se volvió abono! Carbono y nitrógeno vuelven a la tierra.')}}
+   for(const o of ents)if(isPl(o)&&o.buried&&e.mood<.5&&Math.random()<.002)fx.push({x:c.x,y:c.y-12,t:'¡no se come!',l:60,vy:-.3})}
+  if(e.k=='semilla'&&e.buried){e.wet=Math.max(0,(e.wet||0)-.0005);if(e.wet>.3&&!nearPl(c.x,c.y,50))e.grow=Math.min(1,(e.grow||0)+.002)}
+  // estudiantes de la campaña
+  if(e.k=='nino'&&e.helper&&drag?.e!=e){let tg=e.carry;
+   if(!tg){let bd=1e9;for(const o of ents)if(isPl(o)&&!o.dead&&!o.taken){const d=Math.abs(cen(o).x-c.x);if(d<bd){bd=d;tg=o}}}
+   const goal=e.carry?bin:tg;if(goal){const gx=cen(goal).x,dx=gx-c.x;for(const p of e.pts)p.x+=Math.sign(dx)*Math.min(1.6,Math.abs(dx));
+    if(!e.carry&&Math.abs(dx)<14){e.carry=tg;tg.taken=1;tg.buried=false;say('🧒 ¡Un estudiante sacó plástico de la tierra!')}}
+   if(e.carry){const h=e.pts[3];for(const p of e.carry.pts){p.x+=(h.x-p.x)*.3;p.y+=(h.y-10-p.y)*.3;p.ox=p.x;p.oy=p.y}if(e.carry.dead)e.carry=null}}
+ }
+ if(drag){const p=drag.p;p.x+=(mx-p.x)*.4;p.y+=(my-p.y)*.4}
+ ents=ents.filter(e=>!e.dead);
+ // lluvia
+ if(lluvia>0){lluvia--;for(let i=0;i<3;i++)drops.push({x:Math.random()*W,y:-5,v:4,st:0})}
+ for(const d of drops){if(d.st)continue;if(d.y<G){d.y+=d.v}else{d.y+=.9;d.x+=(Math.random()-.5)*.6;
+   for(const e of ents)if(e.k=='semilla'&&Math.hypot(e.pts[0].x-d.x,e.pts[0].y-d.y)<20)e.wet=(e.wet||0)+.02;
+   if(nearPl(d.x,d.y,2)){d.st=1;bloq++}else if(d.y>H-4){d.st=2;infil++}}}
+ drops=drops.filter(d=>!(d.st==2)&&!(d.st==1&&Math.random()<.002));if(drops.length>900)drops.splice(0,drops.length-900);
+ if(bloq>40&&bloq%60==41)say('💧🚫 ¡El agua se quedó atorada encima del plástico! No llega abajo. Así se encharca la tierra.');
+ for(const f of fx){f.l--;f.y+=f.vy??-.4}fx=fx.filter(f=>f.l>0);
+ if(msgT>0&&--msgT==0)document.getElementById('msg').textContent='Tip: usa 📣 Campaña escolar y 🚧 Zona sin plástico para curar la tierra.';
+}
+// ---- Draw
+function eyes(x0,y0,s,m){for(const k of[-1,1]){x.fillStyle='#fff';x.beginPath();x.arc(x0+k*s*.45,y0,s*.4,0,7);x.fill();x.fillStyle='#222';x.beginPath();x.arc(x0+k*s*.45,y0+(m<.5?s*.1:0),s*.28,0,7);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(x0+k*s*.45-s*.1,y0-s*.12,s*.1,0,7);x.fill()}
+ x.fillStyle='#ff8fa866';x.beginPath();x.arc(x0-s*.8,y0+s*.4,s*.2,0,7);x.arc(x0+s*.8,y0+s*.4,s*.2,0,7);x.fill();
+ x.strokeStyle='#222';x.lineWidth=1.5;x.beginPath();m<.5?x.arc(x0,y0+s*.8,s*.25,3.6,5.8):x.arc(x0,y0+s*.35,s*.25,.4,2.7);x.stroke()}
+function draw(){
+ const health=Math.max(0,1-ents.filter(e=>isPl(e)&&e.buried).length*.08);
+ const sky=x.createLinearGradient(0,0,0,G);sky.addColorStop(0,lluvia?'#6b7a99':'#8fd3ff');sky.addColorStop(1,'#d6f1ff');x.fillStyle=sky;x.fillRect(0,0,W,G);
+ x.fillStyle=`hsl(${25+health*5},${35+health*15}%,${22+health*8}%)`;x.fillRect(0,G,W,H-G);
+ x.fillStyle='#5cb85c';x.fillRect(0,G-4,W,8);
+ x.fillStyle='#0002';for(let i=0;i<80;i++){x.fillRect((i*137)%W,G+((i*89)%(H-G)),4,3)}
+ for(const z of zonas){x.fillStyle='#7cff9a22';x.fillRect(z.x,z.y,z.w,z.h);x.setLineDash([6,4]);x.strokeStyle='#7cff9a';x.lineWidth=2;x.strokeRect(z.x,z.y,z.w,z.h);x.setLineDash([]);x.fillStyle='#7cff9a';x.font='bold 11px sans-serif';x.fillText('ZONA SIN PLÁSTICO',z.x+4,z.y+13)}
+ if(zStart){x.strokeStyle='#fff';x.strokeRect(zStart.x,zStart.y,mx-zStart.x,my-zStart.y)}
+ for(const d of drops){x.fillStyle=d.st==1?'#3b8cff':'#6cc4ff';x.fillRect(d.x,d.y,2,d.y<G?6:3)}
+ for(const e of ents){const p=e.pts,c=cen(e);x.save();
+  if(e.k=='bolsa'){x.fillStyle='#ffffffcc';x.strokeStyle='#bbb';x.beginPath();x.moveTo(p[0].x,p[0].y);x.lineTo(p[1].x,p[1].y);x.lineTo(p[3].x,p[3].y);x.lineTo(p[2].x,p[2].y);x.closePath();x.fill();x.stroke()}
+  else if(e.k=='botella'||e.k=='pitillo'){x.lineCap='round';x.strokeStyle=e.k=='botella'?'#7fd6ffcc':'#ff6b9a';x.lineWidth=e.k=='botella'?18:5;x.beginPath();x.moveTo(p[0].x,p[0].y);x.lineTo(p[2].x,p[2].y);x.stroke();if(e.k=='botella'){x.fillStyle='#2a6be0';x.beginPath();x.arc(p[0].x,p[0].y,5,0,7);x.fill()}}
+  else if(e.k=='micro'){x.fillStyle=e.col;x.fillRect(p[0].x-2,p[0].y-2,4,4)}
+  else if(e.k=='hoja'){x.globalAlpha=Math.max(.2,e.life);x.fillStyle='#d9822b';x.beginPath();x.ellipse(c.x,c.y,10*e.life+2,6*e.life+1,e.t*.01,0,7);x.fill()}
+  else if(e.k=='manzana'){x.globalAlpha=Math.max(.2,e.life);x.fillStyle='#e0443e';x.beginPath();x.arc(c.x,c.y,9*e.life+2,0,7);x.fill()}
+  else if(e.k=='lombriz'){const col=e.mood>.5?'#ff9db0':'#aa9a9e';x.fillStyle=col;for(let i=p.length-1;i>=0;i--){x.beginPath();x.arc(p[i].x,p[i].y,p[i].r+1,0,7);x.fill()}eyes(p[0].x,p[0].y-1,6,e.mood)}
+  else if(e.k=='bichito'){const s=1+(e.boing?Math.sin(e.boing)*.3:0);x.fillStyle=e.mood>.5?'#9be36b':'#9a9a8a';x.beginPath();x.arc(c.x,c.y,10*s,0,7);x.fill();eyes(c.x,c.y-1,7,e.mood);if(e.mood<.5){x.fillStyle='#fff';x.font='10px sans-serif';x.fillText('😮‍💨',c.x+8,c.y-10)}}
+  else if(e.k=='semilla'){const g=e.grow||0;if(g>0){x.strokeStyle='#3a9a3a';x.lineWidth=3;x.beginPath();x.moveTo(c.x,c.y);x.lineTo(c.x,G-g*60);x.stroke();x.fillStyle='#4cc44c';x.beginPath();x.ellipse(c.x-8,G-g*60,9*g,4*g,.4,0,7);x.ellipse(c.x+8,G-g*60-6,9*g,4*g,-.4,0,7);x.fill();if(g>.99){x.fillStyle='#ffd54a';x.beginPath();x.arc(c.x,G-g*60-10,6,0,7);x.fill()}}x.fillStyle='#c8a165';x.beginPath();x.ellipse(c.x,c.y,6,4,0,0,7);x.fill()}
+  else if(e.k=='caneca'){x.fillStyle='#2e9e5b';x.fillRect(c.x-20,c.y-22,40,46);x.fillStyle='#237a46';x.fillRect(c.x-23,c.y-26,46,7);x.fillStyle='#fff';x.font='18px sans-serif';x.textAlign='center';x.fillText('♻',c.x,c.y+8)}
+  else if(e.k=='nino'){x.strokeStyle='#ffb36b';x.lineWidth=7;x.lineCap='round';for(const[a,b]of[[1,3],[1,4],[2,5],[2,6]]){x.beginPath();x.moveTo(p[a].x,p[a].y);x.lineTo(p[b].x,p[b].y);x.stroke()}
+   x.strokeStyle=e.helper?'#ffcc33':'#5a8cff';x.lineWidth=16;x.beginPath();x.moveTo(p[1].x,p[1].y);x.lineTo(p[2].x,p[2].y);x.stroke();
+   x.fillStyle='#ffc98f';x.beginPath();x.arc(p[0].x,p[0].y,14,0,7);x.fill();x.fillStyle='#5a3a22';x.beginPath();x.arc(p[0].x,p[0].y-5,14,3.3,6.1);x.fill();eyes(p[0].x,p[0].y+1,8,1)}
+  x.restore()}
+ for(const f of fx){x.globalAlpha=Math.min(1,f.l/30);x.fillStyle=f.col||'#fff';x.font='bold 13px sans-serif';x.textAlign='center';x.fillText(f.t,f.x,f.y);x.globalAlpha=1}
+ x.textAlign='left';
+ const vivos=ents.filter(e=>e.k=='lombriz'||e.k=='bichito'),fel=vivos.filter(e=>e.mood>.5).length;
+ document.getElementById('hud').innerHTML=`🌍 Salud del suelo: <b>${Math.round(health*100)}%</b><br>💧 Agua que entró: ${infil} · atorada: ${drops.filter(d=>d.st==1).length}<br>🦠 Bichitos felices: ${fel}/${vivos.length}<br>🍂 Carbono (C): ${C} · Nitrógeno (N): ${N}<br>♻️ Plástico reciclado: ${recic}`;
+}
+(function loop(){step();draw();requestAnimationFrame(loop)})();
+</script>
+
+</body></html>
