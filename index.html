@@ -50,8 +50,8 @@ canvas{position:fixed;left:150px;top:0;touch-action:none}
 <div id="hud"></div>
 <script>
 const cv=document.getElementById('c'),x=cv.getContext('2d');let W,H,G;
-let top,shake=0,flash=0,rings=[],parts=[];function gy(x){return top[Math.max(0,Math.min(W,x|0))]}
-function rs(){const l=cv.getBoundingClientRect().left;W=cv.width=innerWidth-l;H=cv.height=innerHeight;G=H*0.42;top=new Float32Array(W+1).fill(G)}addEventListener('resize',rs);rs();
+let surf,shake=0,flash=0,rings=[],parts=[];function gy(x){return surf[Math.max(0,Math.min(W,x|0))]}
+function rs(){const l=cv.getBoundingClientRect().left;W=cv.width=innerWidth-l;H=cv.height=innerHeight;G=H*0.42;surf=new Float32Array(W+1).fill(G)}addEventListener('resize',rs);rs();
 const PL=['bolsa','botella','pitillo','micro'],ORG=['hoja','manzana'];
 let ents=[],drops=[],fx=[],zonas=[],tool='mano',C=0,N=0,recic=0,lluvia=0,infil=0,bloq=0,msgT=0;
 function say(t){document.getElementById('msg').textContent=t;msgT=360}
@@ -78,7 +78,7 @@ let drag=null,zStart=null,mx=0,my=0,bombClick=null;
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;document.querySelectorAll('[data-t]').forEach(o=>o.classList.toggle('on',o==b));if(tool=='zona')say('Dibuja un rectángulo en la tierra: una ZONA SIN PLÁSTICO. El plástico sale volando de ahí.');if(tool=='globo')say('🎈 Toca a alguien para amarrarle un globo. ¡Sale volando! (Ojo: los globos también son plástico 😅)');if(tool=='martillo')say('Golpea plástico... ¿desaparece? ¡No! Se vuelve pedacitos = MICROPLÁSTICOS.')});
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const e=mk(b.dataset.s,W/2+(Math.random()-.5)*W*.5,40);snd(500,.08);tips(e.k)});
 document.getElementById('lluvia').onclick=()=>{lluvia=400;say('¡Llueve! La tierra se toma el agua como una esponja. Esto se llama INFILTRACIÓN.')};
-document.getElementById('limpiar').onclick=()=>{top.fill(G);parts=[];rings=[];shake=flash=0;ents=[];drops=[];zonas=[];C=N=recic=infil=bloq=0;seed()};
+document.getElementById('limpiar').onclick=()=>{surf.fill(G);parts=[];rings=[];shake=flash=0;ents=[];drops=[];zonas=[];C=N=recic=infil=bloq=0;seed()};
 document.getElementById('campana').onclick=()=>{for(let i=0;i<3;i++){const e=mk('nino',40+i*60,gy(40+i*60)-50);e.helper=1}if(!ents.some(e=>e.k=='caneca'))mk('caneca',W-60,gy(W-60)-26);say('📣 ¡Campaña escolar! Los estudiantes recogen el plástico y lo llevan a la caneca. ♻️')};
 function tips(k){say({bolsa:'Bolsa: si la entierras, el agua no pasa. Es como poner un plato boca abajo en la tierra.',botella:'Botella: dura unos 450 años. ¡Más que tus tatarabuelos juntos!',pitillo:'Pitillo: chiquito pero los bichitos no se lo pueden comer.',micro:'MICROPLÁSTICOS: pedacitos tan chiquitos que se esconden en la tierra.',hoja:'Hoja: los microbios se la comen y la vuelven comida para plantas (CICLO DEL CARBONO y NITRÓGENO).',manzana:'Cáscara: comida para lombrices y microbios. ¡Se vuelve abono!',lombriz:'Lombriz: hace túneles para que la tierra respire.',bichito:'Microbio: chiquitico, se come las hojas muertas. Necesita aire.',semilla:'Semilla: entiérrala y dale agua. ¡Crece si la tierra está sana!',nino:'Estudiante: arrástralo y tíralo. (Nadie se lastima 😊)',caneca:'Caneca de reciclaje: tira el plástico aquí.',bomba:'💣 BOMBA DE BASURA: se traga el plástico y crece como un hoyo negro. ¡Haz clic para que EXPLOTE! Entre más grande, más fuerte.',trampolin:'🤸 ¡Trampolín! Tira estudiantes, lombrices o lo que sea encima. ¡Boing boing!'}[k]||'')}
 cv.addEventListener('pointerdown',ev=>{mx=ev.offsetX;my=ev.offsetY;cv.setPointerCapture(ev.pointerId);
@@ -96,11 +96,11 @@ cv.addEventListener('pointerup',()=>{if(zStart){const z={x:Math.min(zStart.x,mx)
  if(drag){const e=drag.e,cc=cen(e);if(cc.y>gy(cc.x)+8&&e.k!='bomba'){e.buried=true;if(isPl(e))say('Enterraste plástico... mira: el agua y los bichitos ya no pueden pasar.')}drag=null}});
 // ---- World
 function seed(){mk('lombriz',W*.3,G+70).buried=true;mk('bichito',W*.55,G+110).buried=true;mk('bichito',W*.7,G+60).buried=true;mk('semilla',W*.45,G+20).buried=true;mk('caneca',W-60,G-26);mk('bolsa',W*.4,G-60)}
-function soilPath(o){x.beginPath();if(o)x.moveTo(0,top[0]);else{x.moveTo(0,H);x.lineTo(0,top[0])}for(let i=0;i<=W;i+=3)x.lineTo(i,top[i]);x.lineTo(W,top[W]);if(!o){x.lineTo(W,H);x.closePath()}}
+function soilPath(o){x.beginPath();if(o)x.moveTo(0,surf[0]);else{x.moveTo(0,H);x.lineTo(0,surf[0])}for(let i=0;i<=W;i+=3)x.lineTo(i,surf[i]);x.lineTo(W,surf[W]);if(!o){x.lineTo(W,H);x.closePath()}}
 function boomSnd(R){try{ac=ac||new AudioContext();const d=Math.min(4,.8+R/250),n=ac.sampleRate*d|0,buf=ac.createBuffer(1,n,ac.sampleRate),a=buf.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=buf;f.type='lowpass';f.frequency.value=Math.max(250,1400-R);g.gain.value=Math.min(.9,.3+R/600);s.connect(f).connect(g).connect(ac.destination);s.start();snd(55,d,'sine',.3)}catch(e){}}
 function boom(b){const c=b.pts[0],R=60+c.r*4.5;b.dead=1;drag=null;bombClick=null;shake=Math.min(60,R/7);flash=Math.min(1,.4+R/500);boomSnd(R);
  for(let i=0;i<3;i++)rings.push({x:c.x,y:c.y,r:10,R:R*(1+i*.4),l:40+i*8});
- for(let i=Math.max(0,c.x-R|0);i<=Math.min(W,c.x+R);i++){const dx=i-c.x,bot=c.y+Math.sqrt(Math.max(0,R*R-dx*dx));if(bot>top[i])top[i]=Math.min(H-4,bot)}
+ for(let i=Math.max(0,c.x-R|0);i<=Math.min(W,c.x+R);i++){const dx=i-c.x,bot=c.y+Math.sqrt(Math.max(0,R*R-dx*dx));if(bot>surf[i])surf[i]=Math.min(H-4,bot)}
  const cols=['#6b4426','#4a2e19','#8a5a33','#ffb347','#ff5e3a','#ffd54a'];
  for(let i=0;i<Math.min(320,R*.9);i++){const a=Math.random()*6.28,sp=3+Math.random()*R/18;parts.push({x:c.x+Math.cos(a)*Math.random()*R*.4,y:c.y+Math.sin(a)*Math.random()*R*.4,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-4,s:3+Math.random()*6,c:cols[Math.random()*cols.length|0],l:70+Math.random()*70})}
  let k=0;for(const o of ents){if(o==b)continue;if(o.pts.some(p=>Math.hypot(p.x-c.x,p.y-c.y)<R)){o.dead=1;k++;const q=cen(o);if(['nino','lombriz','bichito'].includes(o.k))fx.push({x:q.x,y:q.y,t:'💫 ¡poof!',l:80,vy:-1})}
@@ -171,7 +171,7 @@ function draw(){x.setTransform(1,0,0,1,shake?(Math.random()-.5)*shake:0,shake?(M
  x.fillStyle=`hsl(${25+health*5},${35+health*15}%,${22+health*8}%)`;x.save();soilPath();x.fill();x.clip();
  x.fillStyle='#0002';for(let i=0;i<80;i++){x.fillRect((i*137)%W,G+((i*89)%(H-G)),4,3)}
  for(const z of zonas){x.fillStyle='#7cff9a22';x.fillRect(z.x,z.y,z.w,z.h);x.setLineDash([6,4]);x.strokeStyle='#7cff9a';x.lineWidth=2;x.strokeRect(z.x,z.y,z.w,z.h);x.setLineDash([]);x.fillStyle='#7cff9a';x.font='bold 11px sans-serif';x.fillText('ZONA SIN PLÁSTICO',z.x+4,z.y+13)}
- x.restore();x.strokeStyle='#3a2414';x.lineWidth=3;soilPath(1);x.stroke();x.fillStyle='#5cb85c';for(let i=0;i<W;i+=3)if(top[i]<=G+.5)x.fillRect(i,G-4,3,8);
+ x.restore();x.strokeStyle='#3a2414';x.lineWidth=3;soilPath(1);x.stroke();x.fillStyle='#5cb85c';for(let i=0;i<W;i+=3)if(surf[i]<=G+.5)x.fillRect(i,G-4,3,8);
  if(zStart){x.strokeStyle='#fff';x.strokeRect(zStart.x,zStart.y,mx-zStart.x,my-zStart.y)}
  for(const d of drops){x.fillStyle=d.st==1?'#3b8cff':'#6cc4ff';x.fillRect(d.x,d.y,2,d.y<G?6:3)}
  for(const e of ents){const p=e.pts,c=cen(e);x.save();
