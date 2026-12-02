@@ -20,6 +20,7 @@ canvas{position:fixed;left:150px;top:0;touch-action:none}
 <button data-t="mano" class="on">✋ Mano</button>
 <button data-t="martillo">🔨 Martillo</button>
 <button data-t="borrar">🧽 Borrar</button>
+<button data-t="globo">🎈 Globo chistoso</button>
 <button data-t="zona">🚧 Zona sin plástico</button>
 <h3>Plástico</h3>
 <button data-s="bolsa">🛍️ Bolsa</button>
@@ -67,7 +68,7 @@ function mk(k,X,Y){const e={k,pts:[],st:[],life:1,mood:1,t:Math.random()*99,dir:
 const isPl=e=>PL.includes(e.k),cen=e=>{let a=0,b=0;for(const p of e.pts){a+=p.x;b+=p.y}return{x:a/e.pts.length,y:b/e.pts.length}};
 // ---- Input
 let drag=null,zStart=null,mx=0,my=0;
-document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;document.querySelectorAll('[data-t]').forEach(o=>o.classList.toggle('on',o==b));if(tool=='zona')say('Dibuja un rectángulo en la tierra: una ZONA SIN PLÁSTICO. El plástico sale volando de ahí.');if(tool=='martillo')say('Golpea plástico... ¿desaparece? ¡No! Se vuelve pedacitos = MICROPLÁSTICOS.')});
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;document.querySelectorAll('[data-t]').forEach(o=>o.classList.toggle('on',o==b));if(tool=='zona')say('Dibuja un rectángulo en la tierra: una ZONA SIN PLÁSTICO. El plástico sale volando de ahí.');if(tool=='globo')say('🎈 Toca a alguien para amarrarle un globo. ¡Sale volando! (Ojo: los globos también son plástico 😅)');if(tool=='martillo')say('Golpea plástico... ¿desaparece? ¡No! Se vuelve pedacitos = MICROPLÁSTICOS.')});
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const e=mk(b.dataset.s,W/2+(Math.random()-.5)*W*.5,40);snd(500,.08);tips(e.k)});
 document.getElementById('lluvia').onclick=()=>{lluvia=400;say('¡Llueve! La tierra se toma el agua como una esponja. Esto se llama INFILTRACIÓN.')};
 document.getElementById('limpiar').onclick=()=>{ents=[];drops=[];zonas=[];C=N=recic=infil=bloq=0;seed()};
@@ -77,6 +78,7 @@ cv.addEventListener('pointerdown',ev=>{mx=ev.offsetX;my=ev.offsetY;cv.setPointer
  if(tool=='zona'){zStart={x:mx,y:my};return}
  let best=null,bd=40;for(const e of ents)for(const p of e.pts){const d=Math.hypot(p.x-mx,p.y-my);if(d<bd){bd=d;best={e,p}}}
  if(!best)return;const e=best.e;
+ if(tool=='globo'){if(e.fixed)return;e.globo=e.globo?0:1;e.gcol=`hsl(${Math.random()*360|0},90%,60%)`;e.buried=false;if(e.globo){for(let i=0;i<4;i++)snd(400+i*150,.08,'sine',.06);fx.push({x:best.p.x,y:best.p.y-30,t:['¡Wiii!','¡Mamáaa!','¡Soy un pájaro!','¡Bájenmeee!'][Math.random()*4|0],l:90})}return}
  if(tool=='borrar'){ents.splice(ents.indexOf(e),1);snd(200,.1);return}
  if(tool=='martillo'){snd(120,.15,'sawtooth',.08);if(isPl(e)&&e.k!='micro'){const c=cen(e);ents.splice(ents.indexOf(e),1);for(let i=0;i<8;i++){const m=mk('micro',c.x+(Math.random()-.5)*20,c.y-5);m.pts[0].ox=m.pts[0].x-(Math.random()-.5)*6;m.pts[0].oy=m.pts[0].y+3}say('¡Pum! El plástico no desapareció: ahora son 8 MICROPLÁSTICOS. Es peor: más difíciles de sacar.')}else if(e.k=='nino'||e.k=='lombriz'||e.k=='bichito'){e.boing=30;say('¡Boing! 😄 (sin lastimar a nadie)')}return}
  drag=best;e.buried=false});
@@ -96,6 +98,7 @@ function step(){
    if(p.y>H-p.r)p.y=H-p.r;if(p.x<p.r)p.x=p.r;if(p.x>W-p.r)p.x=W-p.r}
   for(let i=0;i<3;i++)for(const[a,b,l]of e.st){const A=e.pts[a],B=e.pts[b],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1,f=(d-l)/d/2;A.x+=dx*f;A.y+=dy*f;B.x-=dx*f;B.y-=dy*f}
   if(e.k=='nino'&&drag?.e!=e){const fy=Math.max(e.pts[5].y,e.pts[6].y),onG=e.buried||fy>=G-8,hx=e.pts[2].x,k=onG?.25:.04,O=[[0,-64],[0,-44],[0,-24],[-14,-42],[14,-42],[-7,0],[7,0]];if(onG||e.t>0)O.forEach(([dx,dy],i)=>{const p=e.pts[i];p.x+=(hx+dx-p.x)*k;p.y+=(fy-6+dy-p.y)*k})}
+  if(e.globo){const h=e.pts[0];h.y-=1.1+e.pts.length*.25;h.x+=Math.sin(e.t*.05)*.6;e.buried=false;if(h.y<30){e.globo=0;snd(90,.25,'sawtooth',.12);for(let i=0;i<12;i++)fx.push({x:h.x+(Math.random()-.5)*40,y:h.y+(Math.random()-.5)*20,t:'✦',col:`hsl(${Math.random()*360|0},90%,65%)`,l:50,vy:1});fx.push({x:h.x,y:h.y+40,t:'¡PUM! 💥 ...¡aaaah!',l:80,vy:.5})}}
   const c=cen(e);
   // zonas sin plástico
   if(isPl(e))for(const z of zonas)if(c.x>z.x&&c.x<z.x+z.w&&c.y>z.y-5&&c.y<z.y+z.h){e.buried=false;for(const p of e.pts){p.oy=p.y+9;p.ox=p.x}}
@@ -153,6 +156,7 @@ function draw(){
   else if(e.k=='nino'){x.strokeStyle='#ffb36b';x.lineWidth=7;x.lineCap='round';for(const[a,b]of[[1,3],[1,4],[2,5],[2,6]]){x.beginPath();x.moveTo(p[a].x,p[a].y);x.lineTo(p[b].x,p[b].y);x.stroke()}
    x.strokeStyle=e.helper?'#ffcc33':'#5a8cff';x.lineWidth=16;x.beginPath();x.moveTo(p[1].x,p[1].y);x.lineTo(p[2].x,p[2].y);x.stroke();
    x.fillStyle='#ffc98f';x.beginPath();x.arc(p[0].x,p[0].y,14,0,7);x.fill();x.fillStyle='#5a3a22';x.beginPath();x.arc(p[0].x,p[0].y-5,14,3.3,6.1);x.fill();eyes(p[0].x,p[0].y+1,8,1)}
+  if(e.globo){const h=p[0],by=h.y-55+Math.sin(e.t*.1)*3;x.strokeStyle='#fff';x.lineWidth=1;x.beginPath();x.moveTo(h.x,h.y);x.quadraticCurveTo(h.x+8,by+30,h.x,by+18);x.stroke();x.fillStyle=e.gcol;x.beginPath();x.ellipse(h.x,by,14,18,0,0,7);x.fill();x.fillStyle='#fff8';x.beginPath();x.ellipse(h.x-5,by-6,3,5,0,0,7);x.fill()}
   x.restore()}
  for(const f of fx){x.globalAlpha=Math.min(1,f.l/30);x.fillStyle=f.col||'#fff';x.font='bold 13px sans-serif';x.textAlign='center';x.fillText(f.t,f.x,f.y);x.globalAlpha=1}
  x.textAlign='left';
