@@ -75,7 +75,7 @@ function mk(k,X,Y){const e={k,pts:[],st:[],life:1,mood:1,t:Math.random()*99,dir:
 const isPl=e=>PL.includes(e.k),cen=e=>{let a=0,b=0;for(const p of e.pts){a+=p.x;b+=p.y}return{x:a/e.pts.length,y:b/e.pts.length}};
 // ---- Input
 let drag=null,zStart=null,mx=0,my=0,bombClick=null;
-document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;document.querySelectorAll('[data-t]').forEach(o=>o.classList.toggle('on',o==b));if(tool=='zona')say('Dibuja un rectángulo en la tierra: una ZONA SIN PLÁSTICO. El plástico sale volando de ahí.');if(tool=='globo')say('🎈 Toca a alguien para amarrarle un globo. ¡Sale volando! (Ojo: los globos también son plástico 😅)');if(tool=='martillo')say('Golpea plástico... ¿desaparece? ¡No! Se vuelve pedacitos = MICROPLÁSTICOS.')});
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;document.querySelectorAll('[data-t]').forEach(o=>o.classList.toggle('on',o==b));if(tool=='zona')say('Dibuja un rectángulo en la tierra: una ZONA SIN PLÁSTICO. El plástico sale volando de ahí.');if(tool=='globo')say('🎈 Toca a alguien para amarrarle un globo. ¡Sale volando! (Ojo: los globos también son plástico 😅)');if(tool=='martillo')say('🏓 Mueve el martillo rápido contra la gente y los bichitos: ¡ping-pong! Golpea plástico con clic y se vuelve MICROPLÁSTICOS.');if(0)say('Golpea plástico... ¿desaparece? ¡No! Se vuelve pedacitos = MICROPLÁSTICOS.')});
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const e=mk(b.dataset.s,W/2+(Math.random()-.5)*W*.5,40);snd(500,.08);tips(e.k)});
 document.getElementById('lluvia').onclick=()=>{lluvia=400;say('¡Llueve! La tierra se toma el agua como una esponja. Esto se llama INFILTRACIÓN.')};
 document.getElementById('limpiar').onclick=()=>{restoreUI();surf.fill(G);parts=[];rings=[];shake=flash=0;ents=[];drops=[];zonas=[];C=N=recic=infil=bloq=0;seed()};
@@ -120,7 +120,13 @@ function boom(b){restoreUI();const c=b.pts[0],R=60+c.r*4.5;b.dead=1;drag=null;bo
  say(`💥 ¡KABOOOM! La bomba se tragó ${b.n} plásticos y explotó con fuerza ${Math.round(R)}. Borró ${k} cosas y abrió un hueco gigante. (En la vida real, quemar o explotar basura suelta humo y microplásticos... ¡mejor reducir! 😉)`)}
 seed();
 function nearPl(x0,y0,r){return ents.some(e=>isPl(e)&&e.pts.some(p=>Math.hypot(p.x-x0,p.y-y0)<r+p.r))}
-function step(){
+let hpx=0,hpy=0,hvx=0,hvy=0,rally=0,rallyT=0;
+function pong(){hvx=hvx*.4+(mx-hpx)*.6;hvy=hvy*.4+(my-hpy)*.6;hpx=mx;hpy=my;if(rallyT>0&&--rallyT==0)rally=0;if(tool!='martillo')return;const sp=Math.hypot(hvx,hvy);
+ for(const e of ents){if(e.fixed||e.k=='bomba'||e==drag?.e)continue;if(e.cd>0){e.cd--;continue}
+  if(e.pts.some(p=>Math.hypot(p.x-mx,p.y-my)<p.r+18)&&sp>2.5){const f=Math.min(22,sp*1.1);for(const p of e.pts){p.ox=p.x-hvx/sp*f;p.oy=p.y-hvy/sp*f+2}e.buried=false;e.cd=12;rally++;rallyT=150;
+   snd(rally%2?700:520,.06,'square',.08);const q=cen(e);fx.push({x:q.x,y:q.y-20,t:rally%2?'¡PING!':'¡PONG!',col:'#ffe066',l:45});if(rally>2)fx.push({x:q.x,y:q.y-38,t:'🏓 x'+rally,col:'#7cf',l:45});
+   if(rally==10)say('🏓 ¡10 golpes seguidos! ¡Eres campeón de ping-pong de suelo!')}}}
+function step(){pong();
  const bin=ents.find(e=>e.k=='caneca');
  for(const e of ents){e.t++;if(e.boing)e.boing--;if(e.buried){const q=e.pts[0];if(q.y<gy(q.x)-2)e.buried=false}if(e.tramp)e.tramp--;
   for(const p of e.pts){if(e.fixed){p.ox=p.x;p.oy=p.y;continue}
@@ -214,6 +220,7 @@ function draw(){x.setTransform(1,0,0,1,shake?(Math.random()-.5)*shake:0,shake?(M
   if(e.globo){const h=p[0],by=h.y-55+Math.sin(e.t*.1)*3;x.strokeStyle='#fff';x.lineWidth=1;x.beginPath();x.moveTo(h.x,h.y);x.quadraticCurveTo(h.x+8,by+30,h.x,by+18);x.stroke();x.fillStyle=e.gcol;x.beginPath();x.ellipse(h.x,by,14,18,0,0,7);x.fill();x.fillStyle='#fff8';x.beginPath();x.ellipse(h.x-5,by-6,3,5,0,0,7);x.fill()}
   x.restore()}
  for(const f of fx){x.globalAlpha=Math.min(1,f.l/30);x.fillStyle=f.col||'#fff';x.font='bold 13px sans-serif';x.textAlign='center';x.fillText(f.t,f.x,f.y);x.globalAlpha=1}
+ if(tool=='martillo'){const a=Math.max(-1.2,Math.min(1.2,hvx*.06));x.save();x.translate(mx,my);x.rotate(a);x.fillStyle='#8b5a2b';x.fillRect(-3,0,6,34);x.fillStyle='#e8eef5';x.strokeStyle='#556';x.lineWidth=2;x.beginPath();x.roundRect(-16,-10,32,14,4);x.fill();x.stroke();x.restore()}
  for(const g of rings){x.strokeStyle=`rgba(255,${120+g.l*3},80,${g.l/48})`;x.lineWidth=10*g.l/48+2;x.beginPath();x.arc(g.x,g.y,g.r,0,7);x.stroke()}for(const q of parts){x.fillStyle=q.c;x.fillRect(q.x,q.y,q.s,q.s)}if(flash>0){x.fillStyle=`rgba(255,240,200,${flash})`;x.fillRect(-60,-60,W+120,H+120)}x.setTransform(1,0,0,1,0,0);
  x.textAlign='left';
  const vivos=ents.filter(e=>e.k=='lombriz'||e.k=='bichito'),fel=vivos.filter(e=>e.mood>.5).length;
